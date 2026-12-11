@@ -9,7 +9,7 @@ from backend.models.project import Project
 from backend.models.escrow import Escrow
 from backend.models.milestone import Milestone
 from backend.models.notification import Notification
-
+from backend.models.transaction import Transaction
 _client: AsyncIOMotorClient | None = None
 
 
@@ -18,7 +18,7 @@ async def init_db() -> None:
     _client = AsyncIOMotorClient(settings.MONGODB_URL)
     await init_beanie(
         database=_client[settings.MONGODB_DB],
-        document_models=[User, Wallet, Proposal, Project, Escrow, Milestone, Notification]
+        document_models=[User, Wallet, Proposal, Project, Escrow, Milestone, Notification, Transaction]
     )
 
 
