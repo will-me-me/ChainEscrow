@@ -1,0 +1,33 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.env
+
+# Node
+node_modules/
+.nuxt/
+.output/
+dist/
+*.log
+
+# Foundry
+contracts/out/
+contracts/cache/
+contracts/lib/
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
