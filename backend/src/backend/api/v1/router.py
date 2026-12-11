@@ -1,0 +1,13 @@
+from fastapi import APIRouter
+
+from backend.api.v1 import auth, health, users, wallets, projects, proposals, escrows, milestones
+
+api_router = APIRouter()
+api_router.include_router(health.router)
+api_router.include_router(auth.router)
+api_router.include_router(users.router)
+api_router.include_router(wallets.router)
+api_router.include_router(projects.router)
+api_router.include_router(proposals.router)
+api_router.include_router(escrows.router)
+api_router.include_router(milestones.router)
