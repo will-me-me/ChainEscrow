@@ -11,6 +11,10 @@ const ESCROW_ABI = [
   "event EscrowCreated(uint256 indexed escrowId, address indexed client, address indexed freelancer, uint256 amount)",
   "event EscrowFunded(uint256 indexed escrowId, uint256 amount)",
   "event PaymentReleased(uint256 indexed escrowId, uint256 indexed milestoneIndex, uint256 amount)",
+  "function openDispute(uint256 escrowId, uint256 milestoneIndex)",
+  "function resolveDispute(uint256 escrowId, uint256 milestoneIndex, bool releaseToFreelancer)",
+  "event DisputeOpened(uint256 indexed escrowId, uint256 indexed milestoneIndex, address initiator)",
+  "event DisputeResolved(uint256 indexed escrowId, uint256 indexed milestoneIndex, bool releasedToFreelancer, uint256 amount)",
 ];
 
 const ERC20_ABI = [
@@ -145,6 +149,27 @@ export const useContract = () => {
     return sendTx(config.public.escrowContract as string, data);
   };
 
+  const openDispute = async (escrowId: number, index: number) => {
+    const data = encodeCall("function openDispute(uint256,uint256)", [
+      BigInt(escrowId),
+      BigInt(index),
+    ]);
+    return sendTx(config.public.escrowContract as string, data);
+  };
+
+  const resolveDispute = async (
+    escrowId: number,
+    index: number,
+    releaseToFreelancer: boolean
+  ) => {
+    const data = encodeCall("function resolveDispute(uint256,uint256,bool)", [
+      BigInt(escrowId),
+      BigInt(index),
+      releaseToFreelancer,
+    ]);
+    return sendTx(config.public.escrowContract as string, data);
+  };
+
   return {
     createEscrow,
     approveToken,
@@ -152,5 +177,7 @@ export const useContract = () => {
     submitMilestone,
     approveMilestone,
     releasePayment,
+    openDispute,
+    resolveDispute,
   };
 };
