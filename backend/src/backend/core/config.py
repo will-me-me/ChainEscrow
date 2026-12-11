@@ -25,6 +25,9 @@ class Settings(BaseSettings):
 
     CORS_ORIGINS: list[str] = ["http://localhost:3000"]
 
+    ARBITRATOR_WALLET: str = "0x0000000000000000000000000000000000000000"
+    
+
 
 @lru_cache
 def get_settings() -> Settings:

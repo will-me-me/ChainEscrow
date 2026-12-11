@@ -41,3 +41,12 @@ async def list_milestones(
 ) -> list[MilestoneOut]:
     ms = await EscrowService.list_milestones(escrow_id)
     return [MilestoneOut.from_doc(m) for m in ms]
+
+from backend.schemas.escrow import EscrowParties
+
+@router.get("/{escrow_id}/parties", response_model=EscrowParties)
+async def get_escrow_parties(
+    escrow_id: str, current: User = Depends(get_current_user)
+) -> EscrowParties:
+    data = await EscrowService.get_parties(escrow_id)
+    return EscrowParties(**data)

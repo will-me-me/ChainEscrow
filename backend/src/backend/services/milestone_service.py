@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 
+from backend.models.transaction import Transaction, TxStatus, TxType
 from beanie import PydanticObjectId
 from fastapi import HTTPException
 from web3 import Web3
@@ -72,6 +73,19 @@ class MilestoneService:
 
         m.status = MilestoneStatus.RELEASED
         await m.save()
+        transaction = Transaction(
+            escrow=escrow,
+            tx_hash=tx_hash.lower(),
+            chain_id=settings.CHAIN_ID,
+            tx_type=TxType.RELEASE,
+            from_address=escrow.contract_address,
+            to_address="",  # could look up freelancer wallet, or parse from event
+            amount=m.amount,
+            block_number=receipt.blockNumber,
+            status=TxStatus.CONFIRMED,
+            confirmations=1,
+        )
+        await transaction.insert()
 
         # Check if all released -> escrow completed
         all_ms = await Milestone.find(Milestone.escrow.ref.id == escrow.id).to_list()

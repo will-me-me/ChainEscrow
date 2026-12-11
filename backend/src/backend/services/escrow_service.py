@@ -1,6 +1,7 @@
 import json
 from decimal import Decimal
 
+from backend.models.transaction import Transaction, TxType, TxStatus
 from beanie import PydanticObjectId
 from fastapi import HTTPException, status
 from web3 import Web3
@@ -86,6 +87,19 @@ class EscrowService:
         escrow.onchain_escrow_id = event["args"]["escrowId"]
         escrow.status = EscrowStatus.FUNDED
         await escrow.save()
+        transa_ction = Transaction(
+            escrow=escrow,
+            tx_hash=tx_hash.lower(),
+            chain_id=settings.CHAIN_ID,
+            tx_type=TxType.FUNDING,
+            from_address=event["args"]["client"] if "client" in event["args"] else "",
+            to_address=escrow.contract_address,
+            amount=str(event["args"]["amount"]),
+            block_number=receipt.blockNumber,
+            status=TxStatus.CONFIRMED,
+            confirmations=1,
+        )
+        await transa_ction.insert()
 
         # Notify freelancer via WebSocket (Phase 4C)
         await notify_user(
@@ -113,4 +127,27 @@ class EscrowService:
             .sort(+Milestone.onchain_index)
             .to_list()
         )
+    
+    @staticmethod
+    async def get_parties(escrow_id: str) -> dict:
+        escrow = await EscrowService.get_or_404(escrow_id)
+        client_wallet = await Wallet.find_one(
+            Wallet.user.ref.id == escrow.client.ref.id,
+            Wallet.chain_id == settings.CHAIN_ID,
+        )
+        freelancer_wallet = await Wallet.find_one(
+            Wallet.user.ref.id == escrow.freelancer.ref.id,
+            Wallet.chain_id == settings.CHAIN_ID,
+        )
+        if not client_wallet or not freelancer_wallet:
+            raise HTTPException(
+                400, "Both parties must have a linked wallet before funding"
+            )
+        # Arbitrator: from settings for MVP
+        return {
+            "client_wallet": client_wallet.address,
+            "freelancer_wallet": freelancer_wallet.address,
+            "arbitrator_wallet": settings.ARBITRATOR_WALLET,
+        }
+
     

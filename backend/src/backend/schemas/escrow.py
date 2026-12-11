@@ -5,6 +5,12 @@ from beanie import Link
 from backend.models.escrow import EscrowStatus
 
 
+class EscrowParties(BaseModel):
+    client_wallet: str
+    freelancer_wallet: str
+    arbitrator_wallet: str
+
+    
 class CreateEscrowRequest(BaseModel):
     proposal_id: str
 
