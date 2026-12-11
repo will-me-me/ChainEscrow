@@ -29,28 +29,44 @@
             {{ auth.user?.full_name }}
           </v-chip>
           <!-- in layouts/default.vue, next to the user chip -->
-          <v-menu v-if="auth.isAuthenticated" offset-y>
+          <v-menu
+            v-if="auth.isAuthenticated"
+            offset-y
+            @update:model-value="(v) => v && notif.hydrate()"
+          >
             <template #activator="{ props }">
               <v-btn v-bind="props" icon variant="text">
-                <v-badge :content="notif.notifications.length" color="error">
+                <v-badge
+                  :content="notif.unreadCount.value"
+                  :model-value="notif.unreadCount.value > 0"
+                  color="error"
+                >
                   <v-icon>mdi-bell-outline</v-icon>
                 </v-badge>
               </v-btn>
             </template>
             <v-list
               density="compact"
-              style="min-width: 320px; max-height: 400px; overflow-y: auto"
+              style="min-width: 340px; max-height: 420px; overflow-y: auto"
             >
-              <v-list-item v-if="notif.notifications.length === 0">
+              <v-list-item v-if="notif.notifications.value.length === 0">
                 <v-list-item-title class="text-medium-emphasis"
                   >No notifications</v-list-item-title
                 >
               </v-list-item>
-              <v-list-item v-for="n in notif.notifications" :key="n.id">
+              <v-list-item
+                v-for="n in notif.notifications.value"
+                :key="n.id"
+                :style="n.is_read ? '' : 'background: rgba(79,70,229,0.06)'"
+                @click="notif.markRead(n.id)"
+              >
                 <v-list-item-title class="font-weight-medium">{{
                   n.title
                 }}</v-list-item-title>
                 <v-list-item-subtitle>{{ n.message }}</v-list-item-subtitle>
+                <v-list-item-subtitle class="text-caption mt-1">
+                  {{ new Date(n.created_at).toLocaleString() }}
+                </v-list-item-subtitle>
               </v-list-item>
             </v-list>
           </v-menu>
