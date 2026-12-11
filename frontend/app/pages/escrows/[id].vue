@@ -95,12 +95,33 @@
                 >
                   Release payment
                 </v-btn>
+
+                <!-- inside the milestone card's action row -->
+                <v-btn
+                  v-if="canDispute(m)"
+                  size="small"
+                  color="warning"
+                  variant="tonal"
+                  prepend-icon="mdi-gavel"
+                  @click="openDialogFor(m)"
+                >
+                  Open dispute
+                </v-btn>
               </div>
             </v-card>
           </v-card>
         </v-col>
       </v-row>
     </template>
+    <OpenDisputeDialog
+      v-if="disputeTarget"
+      v-model="disputeDialogOpen"
+      :escrow-id="escrow!.id"
+      :onchain-escrow-id="escrow!.onchain_escrow_id"
+      :milestone-id="disputeTarget.id"
+      :milestone-index="disputeTarget.onchain_index"
+      @opened="onDisputeOpened"
+    />
   </v-container>
 </template>
 
@@ -113,6 +134,23 @@ const escrows = useEscrowsStore();
 const contract = useContract();
 
 const busy = ref("");
+import OpenDisputeDialog from "~/components/OpenDisputeDialog.vue";
+
+const disputeDialogOpen = ref(false);
+const disputeTarget = ref<any>(null);
+
+const canDispute = (m: any) =>
+  (isClient.value || isFreelancer.value) &&
+  (m.status === "submitted" || m.status === "approved");
+
+const openDialogFor = (m: any) => {
+  disputeTarget.value = m;
+  disputeDialogOpen.value = true;
+};
+
+const onDisputeOpened = (id: string) => {
+  router.push(`/disputes/${id}`);
+};
 
 const escrow = computed(() => escrows.current);
 const isClient = computed(() => auth.user?.id === escrow.value?.client_id);
