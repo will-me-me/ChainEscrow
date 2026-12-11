@@ -37,10 +37,16 @@ contract ChainEscrow is ReentrancyGuard {
     event MilestoneApproved(uint256 indexed escrowId, uint256 indexed milestoneIndex);
     event PaymentReleased(uint256 indexed escrowId, uint256 indexed milestoneIndex, uint256 amount);
     event DisputeOpened(uint256 indexed escrowId, uint256 indexed milestoneIndex, address initiator);
-
+    event DisputeResolved(
+                uint256 indexed escrowId,
+                uint256 indexed milestoneIndex,
+                bool releasedToFreelancer,
+                uint256 amount
+    )
     error NotClient();
     error NotFreelancer();
     error NotArbitrator();
+    error NotDisputed();
     error InvalidStatus();
     error InvalidMilestone();
     error InsufficientFunds();
@@ -130,6 +136,40 @@ contract ChainEscrow is ReentrancyGuard {
             if (e.milestones[i].status != MilestoneStatus.Released) { allReleased = false; break; }
         }
         if (allReleased) e.status = EscrowStatus.Completed;
+    }
+
+    function resolveDispute(
+        uint256 escrowId,
+        uint256 milestoneIndex,
+        bool releaseToFreelancer
+    ) external nonReentrant {
+        Escrow storage e = escrows[escrowId];
+        if (msg.sender != e.arbitrator) revert NotArbitrator();
+        Milestone storage m = e.milestones[milestoneIndex];
+        if (m.status != MilestoneStatus.Disputed) revert NotDisputed();
+
+        if (releaseToFreelancer) {
+            m.status = MilestoneStatus.Released;
+            e.releasedAmount += m.amount;
+            e.token.safeTransfer(e.freelancer, m.amount);
+        } else {
+            // Refund to client
+            m.status = MilestoneStatus.Released;
+            e.token.safeTransfer(e.client, m.amount);
+        }
+
+        // If all milestones are released, the escrow is settled
+        bool allSettled = true;
+        for (uint256 i = 0; i < e.milestones.length; i++) {
+            if (e.milestones[i].status != MilestoneStatus.Released) {
+                allSettled = false;
+                break;
+            }
+        }
+        if (allSettled) e.status = EscrowStatus.Completed;
+        else e.status = EscrowStatus.Active;
+
+        emit DisputeResolved(escrowId, milestoneIndex, releaseToFreelancer, m.amount);
     }
 
     function openDispute(uint256 escrowId, uint256 milestoneIndex) external {
