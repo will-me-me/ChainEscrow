@@ -41,3 +41,16 @@ async def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
     return user
+
+from backend.models.user import User, UserRole
+
+
+async def require_arbitrator(
+    current: User = Depends(get_current_user),
+) -> User:
+    if current.role not in (UserRole.ARBITRATOR, UserRole.ADMIN):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Arbitrator access required",
+        )
+    return current
