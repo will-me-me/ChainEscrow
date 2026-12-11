@@ -1,0 +1,11 @@
+@use "vuetify/settings" with (
+  $body-font-family: (
+    "Inter",
+    sans-serif,
+  ),
+  $heading-font-family: (
+    "Space Grotesk",
+    "Inter",
+    sans-serif,
+  )
+);
