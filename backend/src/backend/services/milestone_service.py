@@ -1,0 +1,89 @@
+from datetime import datetime, timezone
+
+from beanie import PydanticObjectId
+from fastapi import HTTPException
+from web3 import Web3
+
+from backend.core.config import settings
+from backend.models.escrow import Escrow, EscrowStatus
+from backend.models.milestone import Milestone, MilestoneStatus
+from backend.models.user import User
+from backend.services.notification_service import notify_user
+
+
+class MilestoneService:
+    @staticmethod
+    async def submit(freelancer: User, milestone_id: str) -> Milestone:
+        m = await Milestone.get(PydanticObjectId(milestone_id), fetch_links=True)
+        if not m:
+            raise HTTPException(404, "Milestone not found")
+        escrow = await Escrow.get(m.escrow.ref.id, fetch_links=True)
+        if str(escrow.freelancer.ref.id) != str(freelancer.id):
+            raise HTTPException(403, "Not your milestone")
+        if m.status != MilestoneStatus.PENDING:
+            raise HTTPException(400, "Milestone already submitted")
+
+        m.status = MilestoneStatus.SUBMITTED
+        m.submitted_at = datetime.now(timezone.utc)
+        await m.save()
+
+        await notify_user(
+            str(escrow.client.ref.id),
+            "Milestone submitted",
+            f"'{m.title}' is ready for review.",
+            "milestone_submitted",
+            str(m.id),
+        )
+        return m
+
+    @staticmethod
+    async def approve(client: User, milestone_id: str) -> Milestone:
+        m = await Milestone.get(PydanticObjectId(milestone_id), fetch_links=True)
+        if not m:
+            raise HTTPException(404, "Milestone not found")
+        escrow = await Escrow.get(m.escrow.ref.id, fetch_links=True)
+        if str(escrow.client.ref.id) != str(client.id):
+            raise HTTPException(403, "Not your escrow")
+        if m.status != MilestoneStatus.SUBMITTED:
+            raise HTTPException(400, "Milestone not in submitted state")
+
+        m.status = MilestoneStatus.APPROVED
+        m.approved_at = datetime.now(timezone.utc)
+        await m.save()
+
+        await notify_user(
+            str(escrow.freelancer.ref.id),
+            "Milestone approved",
+            f"'{m.title}' was approved. Payment can be released.",
+            "milestone_approved",
+            str(m.id),
+        )
+        return m
+
+    @staticmethod
+    async def confirm_release(milestone_id: str, tx_hash: str) -> Milestone:
+        m = await Milestone.get(PydanticObjectId(milestone_id), fetch_links=True)
+        escrow = await Escrow.get(m.escrow.ref.id, fetch_links=True)
+
+        w3 = Web3(Web3.HTTPProvider(settings.RPC_URL))
+        receipt = w3.eth.wait_for_transaction_receipt(tx_hash, timeout=120)
+        if receipt.status != 1:
+            raise HTTPException(400, "Release transaction failed")
+
+        m.status = MilestoneStatus.RELEASED
+        await m.save()
+
+        # Check if all released -> escrow completed
+        all_ms = await Milestone.find(Milestone.escrow.ref.id == escrow.id).to_list()
+        if all(x.status == MilestoneStatus.RELEASED for x in all_ms):
+            escrow.status = EscrowStatus.COMPLETED
+            await escrow.save()
+
+        await notify_user(
+            str(escrow.freelancer.ref.id),
+            "Payment released",
+            f"Payment for '{m.title}' has been released to your wallet.",
+            "payment_released",
+            str(m.id),
+        )
+        return m
