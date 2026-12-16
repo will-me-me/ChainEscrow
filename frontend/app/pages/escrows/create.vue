@@ -40,6 +40,57 @@
         error
       }}</v-alert>
 
+      <v-card class="pa-4 mb-4" variant="outlined" rounded="lg">
+        <div class="d-flex align-center mb-3">
+          <div class="font-weight-medium">Milestones</div>
+          <v-spacer />
+          <v-btn
+            size="small"
+            variant="tonal"
+            color="primary"
+            prepend-icon="mdi-plus"
+            @click="addMilestone"
+          >
+            Add
+          </v-btn>
+        </div>
+
+        <div
+          v-for="(m, i) in milestones"
+          :key="i"
+          class="d-flex ga-2 align-center mb-2"
+        >
+          <v-text-field
+            v-model="m.title"
+            label="Title"
+            density="compact"
+            hide-details
+          />
+          <v-text-field
+            v-model="m.amount"
+            label="Amount (USDC)"
+            type="number"
+            density="compact"
+            hide-details
+            style="max-width: 140px"
+          />
+          <v-btn
+            icon="mdi-delete-outline"
+            size="small"
+            variant="text"
+            color="error"
+            :disabled="milestones.length <= 1"
+            @click="milestones.splice(i, 1)"
+          />
+        </div>
+
+        <div class="text-caption text-medium-emphasis mt-2">
+          Sum: {{ milestoneSum }} / {{ totalUsdc }} USDC
+          <span v-if="milestoneSum !== totalUsdc" class="text-error ml-2">
+            (must equal total)
+          </span>
+        </div>
+      </v-card>
       <v-btn
         color="primary"
         block
@@ -63,6 +114,21 @@ const wallet = useWalletStore();
 const escrows = useEscrowsStore();
 const contract = useContract();
 const config = useRuntimeConfig();
+
+const milestones = ref([{ title: "Full delivery", amount: "" }]);
+const totalUsdc = computed(() => {
+  // From the escrow record's total_amount (base units -> USDC)
+  return escrow.value
+    ? (Number(escrow.value.total_amount) / 1_000_000).toFixed(2)
+    : "0";
+});
+const milestoneSum = computed(() =>
+  milestones.value.reduce((s, m) => s + (Number(m.amount) || 0), 0).toFixed(2)
+);
+
+const addMilestone = () => {
+  milestones.value.push({ title: "", amount: "" });
+};
 
 const proposalId = String(route.query.proposal || "");
 const running = ref(false);
@@ -114,31 +180,36 @@ const run = async () => {
   running.value = true;
   try {
     // 1. Metadata
-    const escrow = await escrows.createFromProposal(proposalId);
-    stepState.metadata = true;
+    const escrow = await escrows.createFromProposal(proposalId, {
+      milestones: milestones.value.map((m) => ({
+        title: m.title,
+        description: "",
+        amount: String(Math.round(Number(m.amount) * 1_000_000)),
+      })),
+    });
 
-    // For the MVP we create a single-milestone escrow equal to the total.
-    // A richer milestone editor can replace this later.
-    const total = escrow.total_amount;
-    const milestoneAmounts = [total];
+    stepState.metadata = true;
 
     // 2. Approve token
     const approvalTx = await contract.approveToken(
-      config.public.mockUsdc as string,
-      config.public.escrowContract as string,
-      total
+      config.public.mockUsdc,
+      config.public.escrowContract,
+      escrow.total_amount
     );
     await waitForTx(approvalTx);
     stepState.approval = true;
 
-    // 3. Create escrow on-chain — note: we must know the freelancer's wallet
-    const details = await fetchEscrowParties(escrow);
+    // 3. Create on-chain with milestone array
+    const parties = await fetchEscrowParties(escrow);
+    const msAmounts = milestones.value.map((m) =>
+      String(Math.round(Number(m.amount) * 1_000_000))
+    );
     const createTx = await contract.createEscrow({
-      freelancerAddress: details.freelancerWallet,
-      arbitratorAddress: details.arbitratorWallet, // backend should return this
-      tokenAddress: config.public.mockUsdc as string,
-      totalBaseUnits: total,
-      milestoneAmountsBaseUnits: milestoneAmounts,
+      freelancerAddress: parties.freelancer_wallet,
+      arbitratorAddress: parties.arbitrator_wallet,
+      tokenAddress: config.public.mockUsdc,
+      totalBaseUnits: escrow.total_amount,
+      milestoneAmountsBaseUnits: msAmounts,
     });
     await waitForTx(createTx);
     stepState.create = true;
