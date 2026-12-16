@@ -33,11 +33,16 @@ export const useEscrowsStore = defineStore("escrows", {
     loading: false,
   }),
   actions: {
-    async createFromProposal(proposalId: string): Promise<Escrow> {
+    async createFromProposal(
+      proposalId: string,
+      payload?: {
+        milestones?: { title: string; description: string; amount: string }[];
+      }
+    ): Promise<Escrow> {
       const { request } = useApi();
       return await request<Escrow>("/escrows", {
         method: "POST",
-        body: { proposal_id: proposalId },
+        body: { proposal_id: proposalId, milestones: payload?.milestones },
       });
     },
     async load(escrowId: string) {
