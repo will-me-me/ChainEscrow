@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from beanie import Link
 from backend.models.escrow import EscrowStatus
 
@@ -10,9 +10,15 @@ class EscrowParties(BaseModel):
     freelancer_wallet: str
     arbitrator_wallet: str
 
+class MilestoneInput(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    description: str = ""
+    amount: str  # base units string
+
     
 class CreateEscrowRequest(BaseModel):
     proposal_id: str
+    milestones: list[MilestoneInput] | None = None
 
 
 class FundRequest(BaseModel):
