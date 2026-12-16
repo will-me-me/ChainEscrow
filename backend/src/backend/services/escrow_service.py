@@ -18,7 +18,7 @@ from backend.services.notification_service import notify_user
 
 class EscrowService:
     @staticmethod
-    async def create_from_proposal(client: User, proposal_id: str) -> Escrow:
+    async def create_from_proposal(client: User, proposal_id: str, milestones:list| None = None) -> Escrow:
         proposal = await Proposal.get(PydanticObjectId(proposal_id), fetch_links=True)
         if not proposal:
             raise HTTPException(404, "Proposal not found")
@@ -47,6 +47,19 @@ class EscrowService:
         # Convert decimal amount to base units (USDC = 6 decimals)
         amount_base = int(Decimal(proposal.proposed_amount) * 10**6)
 
+        if milestones:
+            ms_total = sum(int(m.amount) for m in milestones)
+            if ms_total != amount_base:
+                raise HTTPException(
+                    status.HTTP_400_BAD_REQUEST,
+                    f"Milestone sum ({ms_total}) != total ({amount_base})"
+                )
+            ms_total = [int(m.amount) for m in milestones]
+
+        else:
+            ms_amounts = [amount_base]  # single milestone for full amount
+
+                   
         escrow = Escrow(
             project=project,
             client=client,
@@ -58,7 +71,27 @@ class EscrowService:
             token_address="0x49beE1Bca5d15Fb0963117923403F9498119a9Ce",  # mock USDC
         )
         await escrow.insert()
-        return escrow
+        from backend.models.milestone import Milestone, MilestoneStatus
+        if milestones:
+            for i, m in enumerate(milestones):
+                await Milestone(
+                    escrow=escrow,
+                    onchain_index=i,
+                    title=m.title,
+                    description=m.description,
+                    amount=m.amount,
+                    status=MilestoneStatus.PENDING,
+                ).insert()
+        else:
+            await Milestone(
+                escrow=escrow,
+                onchain_index=0,
+                title="Full delivery",
+                description="Single-milestone escrow",
+                amount=str(amount_base),
+                status=MilestoneStatus.PENDING,
+            ).insert()
+        return await Escrow.get(escrow.id, fetch_links=True)
 
     @staticmethod
     async def confirm_funding(escrow_id: str, tx_hash: str) -> Escrow:
