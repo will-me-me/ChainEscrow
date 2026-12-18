@@ -5,26 +5,27 @@ WORKDIR /app
 # Install uv
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
-# Enable bytecode compilation and copy mode for Docker
+# Configure uv
 ENV UV_COMPILE_BYTECODE=1 \
-    UV_LINK_MODE=copy
+    UV_LINK_MODE=copy \
+    UV_PROJECT_ENVIRONMENT=/opt/venv
 
-# Copy dependency files first for better layer caching
+# Copy dependency files first for better Docker layer caching
 COPY pyproject.toml uv.lock ./
 
-# Install dependencies without the project itself (cached layer)
+# Install dependencies without the local project
 RUN uv sync --frozen --no-install-project --no-dev
 
-# Copy the rest of the application
+# Copy application source
 COPY . .
 
-# Install the local backend package
+# Install the local backend project
 RUN uv sync --frozen --no-dev
 
-# Place the virtual environment on PATH
-ENV PATH="/app/.venv/bin:$PATH"
+# Keep the virtual environment outside the bind-mounted directory
+ENV PATH="/opt/venv/bin:$PATH" \
+    PYTHONPATH="/app/src"
 
 EXPOSE 8000
 
-# Run uvicorn directly using the installed 'backend' package path
 CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
