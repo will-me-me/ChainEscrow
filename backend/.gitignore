@@ -31,3 +31,7 @@ contracts/lib/
 .DS_Store
 .idea/
 .vscode/
+
+celerybeat-schedule
+celerybeat-schedule-shm
+celerybeat-schedule-wal
