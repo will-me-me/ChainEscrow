@@ -16,13 +16,16 @@ services:
       - "6379:6379"
 
   backend:
-    build: ./backend
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
     container_name: chainescrow-backend
     restart: unless-stopped
     env_file: .env
     environment:
       MONGODB_URL: mongodb://mongo:27017
       REDIS_URL: redis://redis:6379/0
+      PYTHONPATH: /app/src
     ports:
       - "8000:8000"
     depends_on:
@@ -30,10 +33,51 @@ services:
       - redis
     volumes:
       - ./backend:/app
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    command: uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload --app-dir src
+
+  celery-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: chainescrow-celery-worker
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      MONGODB_URL: mongodb://mongo:27017
+      REDIS_URL: redis://redis:6379/0
+      PYTHONPATH: /app/src
+    depends_on:
+      - mongo
+      - redis
+      - backend
+    volumes:
+      - ./backend:/app
+    command: celery -A backend.celery_app.celery worker --loglevel=info
+
+  celery-beat:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: chainescrow-celery-beat
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      MONGODB_URL: mongodb://mongo:27017
+      REDIS_URL: redis://redis:6379/0
+      PYTHONPATH: /app/src
+    depends_on:
+      - mongo
+      - redis
+      - celery-worker
+    volumes:
+      - ./backend:/app
+    command: celery -A backend.celery_app.celery beat --loglevel=info
 
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: development
     container_name: chainescrow-frontend
     restart: unless-stopped
     environment:
@@ -47,6 +91,18 @@ services:
       - /app/node_modules
       - /app/.nuxt
     command: npm run dev -- --host 0.0.0.0
+
+  foundry:
+    image: ghcr.io/foundry-rs/foundry:latest
+    container_name: chainescrow-foundry
+    working_dir: /workspace
+    volumes:
+      - ./contracts:/workspace
+    environment:
+      PRIVATE_KEY: ${PRIVATE_KEY:-}
+      RPC_URL: ${RPC_URL:-https://sepolia.base.org}
+    entrypoint: ["forge"]
+    profiles: ["contracts"]
 
 volumes:
   mongo_data:
