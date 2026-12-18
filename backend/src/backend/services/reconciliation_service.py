@@ -1,6 +1,7 @@
 import json
 from datetime import datetime, timezone
 
+from backend.core.paths import CONTRACTS_DIR
 from web3 import Web3
 
 from backend.core.config import settings
@@ -8,7 +9,7 @@ from backend.models.escrow import Escrow, EscrowStatus
 from backend.models.milestone import Milestone, MilestoneStatus
 from backend.models.transaction import Transaction, TxStatus
 
-with open("backend/src/backend/contracts/chain_escrow_abi.json") as f:
+with open(CONTRACTS_DIR / "chain_escrow_abi.json") as f:
     ESCROW_ABI = json.load(f)
 
 

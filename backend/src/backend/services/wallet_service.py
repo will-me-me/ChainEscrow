@@ -62,6 +62,11 @@ class WalletService:
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Signature does not match wallet address",
             )
+        print(f"[verify] address_in={address!r}")
+        print(f"[verify] nonce_from_redis={nonce!r}")
+        print(f"[verify] signature={signature!r} (len={len(signature)})")
+        print(f"[verify] recovered={recovered!r}")
+        print(f"[verify] equal={recovered == address}")
 
         # Consume the nonce — prevents replay [citation:1]
         await r.delete(f"{NONCE_PREFIX}{address}")
