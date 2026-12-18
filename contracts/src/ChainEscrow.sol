@@ -42,7 +42,7 @@ contract ChainEscrow is ReentrancyGuard {
                 uint256 indexed milestoneIndex,
                 bool releasedToFreelancer,
                 uint256 amount
-    )
+    );
     error NotClient();
     error NotFreelancer();
     error NotArbitrator();
@@ -69,7 +69,7 @@ contract ChainEscrow is ReentrancyGuard {
         uint256[] calldata milestoneAmounts
     ) external returns (uint256 escrowId) {
         require(freelancer != address(0) && arbitrator != address(0), "zero addr");
-        uint256 sum;
+        uint256 sum=0;
         for (uint256 i = 0; i < milestoneAmounts.length; i++) {
             sum += milestoneAmounts[i];
         }
@@ -91,7 +91,7 @@ contract ChainEscrow is ReentrancyGuard {
         emit EscrowCreated(escrowId, msg.sender, freelancer, totalAmount);
     }
 
-    function fundEscrow(uint256 escrowId, uint256 amount) external onlyClient(escrowId) nonReentrant {
+    function fundEscrow(uint256 escrowId, uint256 amount) external  nonReentrant onlyClient(escrowId) {
         Escrow storage e = escrows[escrowId];
         if (e.status != EscrowStatus.Created) revert InvalidStatus();
         e.token.safeTransferFrom(msg.sender, address(this), amount);
