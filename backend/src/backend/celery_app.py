@@ -7,6 +7,8 @@ celery = Celery(
     "chainescrow",
     broker=settings.REDIS_URL,
     backend=settings.REDIS_URL,
+    include=["backend.tasks.indexer"]
+
 )
 celery.conf.update(
     task_serializer="json",
