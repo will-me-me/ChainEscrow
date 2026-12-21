@@ -6,7 +6,9 @@ from backend.api.v1.ws import router as ws_router
 from backend.api.v1.router import api_router
 from backend.core.config import settings
 from backend.db.database import close_db, init_db
-
+from slowapi.errors import RateLimitExceeded
+from slowapi import _rate_limit_exceeded_handler
+from backend.core.ratelimit import limiter
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -20,6 +22,9 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title=settings.APP_NAME, lifespan=lifespan)
+
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 app.add_middleware(
     CORSMiddleware,
