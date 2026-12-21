@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+      - name: Install deps
+        run: uv sync --locked --dev
+        working-directory: backend
+      - name: Ruff
+        run: uv run ruff check src/
+        working-directory: backend
+
+  backend-test:
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    env:
+      MONGODB_URL: mongodb://localhost:27017
+      REDIS_URL: redis://localhost:6379/0
+      SECRET_KEY: ci-test-secret-key-at-least-32-chars-long
+      APP_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+      - name: Install deps
+        run: uv sync --locked --dev
+        working-directory: backend
+      - name: Pytest
+        run: uv run pytest -q
+        working-directory: backend
+
+  contracts-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          cache: true
+      - name: Build
+        run: forge build
+        working-directory: contracts
+      - name: Test
+        run: forge test -vvv
+        working-directory: contracts
