@@ -67,7 +67,7 @@
         <tbody>
           <tr v-for="r in summary.results" :key="r.escrow_id">
             <td class="font-mono text-caption">
-              {{ r.escrow_id.slice(0, 8) }}…
+              {{ r.escrow_id ? r.escrow_id.slice(0, 8) + "…" : "—" }}
             </td>
             <td>{{ r.onchain_id }}</td>
             <td>
@@ -80,20 +80,25 @@
               </v-chip>
             </td>
             <td>
-              <div
-                v-if="r.discrepancies.length === 0"
-                class="text-medium-emphasis"
-              >
-                —
+              <div v-if="r.error" class="text-caption text-error">
+                {{ r.error }}
               </div>
-              <div
-                v-for="(d, i) in r.discrepancies"
-                :key="i"
-                class="text-caption"
-              >
-                <code>{{ d.field }}</code
-                >: db={{ d.db }} chain={{ d.chain }}
-              </div>
+              <template v-else>
+                <div
+                  v-if="r.discrepancies.length === 0"
+                  class="text-medium-emphasis"
+                >
+                  —
+                </div>
+                <div
+                  v-for="(d, i) in r.discrepancies"
+                  :key="i"
+                  class="text-caption"
+                >
+                  <code>{{ d.field }}</code
+                  >: db={{ d.db }} chain={{ d.chain }}
+                </div>
+              </template>
             </td>
             <td>
               <v-btn
@@ -134,7 +139,15 @@ const summary = ref<any>(null);
 const run = async () => {
   loading.value = true;
   try {
-    summary.value = await request("/admin/reconciliation");
+    const data = await request("/admin/reconciliation");
+    data.results = (data.results || []).map((r: any) => ({
+      escrow_id: r.escrow_id ?? "",
+      onchain_id: r.onchain_id ?? null,
+      ok: !!r.ok,
+      error: r.error ?? "",
+      discrepancies: r.discrepancies ?? [],
+    }));
+    summary.value = data;
   } finally {
     loading.value = false;
   }
