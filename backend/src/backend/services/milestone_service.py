@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 from backend.models.transaction import Transaction, TxStatus, TxType
 from beanie import PydanticObjectId
-from fastapi import HTTPException
+from fastapi import HTTPException,status
 from web3 import Web3
 
 from backend.core.config import settings
@@ -17,12 +17,12 @@ class MilestoneService:
     async def submit(freelancer: User, milestone_id: str) -> Milestone:
         m = await Milestone.get(PydanticObjectId(milestone_id), fetch_links=True)
         if not m:
-            raise HTTPException(404, "Milestone not found")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Milestone not found")
         escrow = await Escrow.get(m.escrow.ref.id, fetch_links=True)
         if str(escrow.freelancer.ref.id) != str(freelancer.id):
-            raise HTTPException(403, "Not your milestone")
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Not your escrow")
         if m.status != MilestoneStatus.PENDING:
-            raise HTTPException(400, "Milestone already submitted")
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Milestone not in pending state")
 
         m.status = MilestoneStatus.SUBMITTED
         m.submitted_at = datetime.now(timezone.utc)
@@ -41,12 +41,12 @@ class MilestoneService:
     async def approve(client: User, milestone_id: str) -> Milestone:
         m = await Milestone.get(PydanticObjectId(milestone_id), fetch_links=True)
         if not m:
-            raise HTTPException(404, "Milestone not found")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Milestone not found")
         escrow = await Escrow.get(m.escrow.ref.id, fetch_links=True)
         if str(escrow.client.ref.id) != str(client.id):
-            raise HTTPException(403, "Not your escrow")
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Not your escrow")
         if m.status != MilestoneStatus.SUBMITTED:
-            raise HTTPException(400, "Milestone not in submitted state")
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Milestone not in submitted state")
 
         m.status = MilestoneStatus.APPROVED
         m.approved_at = datetime.now(timezone.utc)
@@ -69,7 +69,7 @@ class MilestoneService:
         w3 = Web3(Web3.HTTPProvider(settings.RPC_URL))
         receipt = w3.eth.wait_for_transaction_receipt(tx_hash, timeout=120)
         if receipt.status != 1:
-            raise HTTPException(400, "Release transaction failed")
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Transaction failed")
 
         m.status = MilestoneStatus.RELEASED
         await m.save()
