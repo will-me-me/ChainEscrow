@@ -40,7 +40,7 @@ class EscrowService:
         if not client_wallet or not freelancer_wallet:
             raise HTTPException(400, "Both parties must link a wallet first")
 
-        existing = await Escrow.find_one(Escrow.project.ref.id == project.id)
+        existing = await Escrow.find_one({"project.$id": project.id})
         if existing:
             raise HTTPException(409, "Escrow already exists for this project")
 
@@ -156,7 +156,7 @@ class EscrowService:
         from backend.models.milestone import Milestone
         escrow = await EscrowService.get_or_404(escrow_id)
         return (
-            await Milestone.find(Milestone.escrow.ref.id == escrow.id)
+            await Milestone.find({"escrow.$id": escrow.id})
             .sort(+Milestone.onchain_index)
             .to_list()
         )
