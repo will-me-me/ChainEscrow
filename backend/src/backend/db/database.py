@@ -25,10 +25,15 @@ async def init_db() -> None:
         document_models=[User, Wallet, Proposal, Project, Escrow, Milestone, Notification, Transaction, Dispute, BlockchainEvent, IndexerState]
     )
 
+def get_client() -> AsyncIOMotorClient:
+    if _client is None:
+        raise RuntimeError("Database not initialized — call init_db() first")
+    return _client
 
 async def close_db() -> None:
     print("Closing database connection...")
     if _client:
-        
+
         print("Closing MongoDB client...")
         _client.close()
+
