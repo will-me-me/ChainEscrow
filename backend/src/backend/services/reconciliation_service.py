@@ -20,7 +20,15 @@ class ReconciliationService:
         from beanie import PydanticObjectId
         escrow = await Escrow.get(PydanticObjectId(escrow_id), fetch_links=True)
         if not escrow:
-            return {"ok": False, "error": "Escrow not found"}
+            return {
+                "ok": False,
+                "escrow_id": escrow_id,
+                "onchain_id": None,
+                "discrepancies": [],
+                "error": "Escrow not found",
+                "checked_at": datetime.now(timezone.utc).isoformat(),
+
+            }
 
         w3 = Web3(Web3.HTTPProvider(settings.RPC_URL))
         contract = w3.eth.contract(
@@ -31,7 +39,14 @@ class ReconciliationService:
         try:
             onchain = contract.functions.escrows(escrow.onchain_escrow_id).call()
         except Exception as e:
-            return {"ok": False, "error": f"Contract call failed: {e}"}
+            return {
+                    "ok": False,
+                    "escrow_id": escrow_id,
+                    "onchain_id": escrow.onchain_escrow_id,
+                    "discrepancies": [],
+                    "error": f"Contract call failed: {e}",
+                    "checked_at": datetime.now(timezone.utc).isoformat(),
+            }
 
         # onchain tuple: (client, freelancer, arbitrator, token, totalAmount,
         #                fundedAmount, releasedAmount, status, milestones)
