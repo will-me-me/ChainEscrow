@@ -88,7 +88,7 @@ class MilestoneService:
         await transaction.insert()
 
         # Check if all released -> escrow completed
-        all_ms = await Milestone.find(Milestone.escrow.ref.id == escrow.id).to_list()
+        all_ms = await Milestone.find({"escrow.$id": escrow.id}).to_list()
         if all(x.status == MilestoneStatus.RELEASED for x in all_ms):
             escrow.status = EscrowStatus.COMPLETED
             await escrow.save()
