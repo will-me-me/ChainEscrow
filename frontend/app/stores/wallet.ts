@@ -19,6 +19,13 @@ export const useWalletStore = defineStore("wallet", {
 
     async linkToAccount() {
       if (!this.address) await this.connect();
+
+      const accounts: string[] = await (window as any).ethereum.request({
+        method: "eth_requestAccounts",
+      });
+      console.log("[linkToAccount] accounts:", accounts);
+      this.address = accounts[0].toLowerCase();
+
       const { request } = useApi();
       const config = useRuntimeConfig();
 
