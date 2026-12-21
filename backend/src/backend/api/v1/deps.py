@@ -34,6 +34,7 @@ async def get_current_user(
         )
 
     user = await User.get(payload["sub"])
+    print(f"[get_current_user] sub={payload['sub']!r}, user.id={user.id if user else None!r}")
     if not user or not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
