@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
 from backend.api.v1.deps import get_current_user
 from backend.models.user import User
@@ -16,7 +16,7 @@ router = APIRouter(prefix="/wallets", tags=["wallets"])
 
 @router.post("/nonce", response_model=NonceResponse)
 @limiter.limit("10/minute")
-async def request_nonce(payload: NonceRequest) -> NonceResponse:
+async def request_nonce(request: Request, payload: NonceRequest) -> NonceResponse:
     nonce = await WalletService.generate_nonce(payload.address)
     return NonceResponse(nonce=nonce, expires_in=NONCE_TTL)
 
