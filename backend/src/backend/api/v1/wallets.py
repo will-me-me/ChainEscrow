@@ -8,12 +8,14 @@ from backend.schemas.wallet import (
     VerifyRequest,
     WalletPublic,
 )
+from backend.core.limiter import limiter
 from backend.services.wallet_service import NONCE_TTL, WalletService
 
 router = APIRouter(prefix="/wallets", tags=["wallets"])
 
 
 @router.post("/nonce", response_model=NonceResponse)
+@limiter.limit("10/minute")
 async def request_nonce(payload: NonceRequest) -> NonceResponse:
     nonce = await WalletService.generate_nonce(payload.address)
     return NonceResponse(nonce=nonce, expires_in=NONCE_TTL)
