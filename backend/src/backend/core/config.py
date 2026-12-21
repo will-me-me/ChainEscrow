@@ -1,6 +1,6 @@
 from functools import lru_cache
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
+from pydantic import model_validator
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
@@ -26,8 +26,18 @@ class Settings(BaseSettings):
     CORS_ORIGINS: list[str] = ["http://localhost:3000"]
 
     ARBITRATOR_WALLET: str = "0x0000000000000000000000000000000000000000"
-    
+    RATELIMIT_ENABLED: bool = True
 
+    @model_validator(mode="after")
+    def validate_production_secrets(self) -> "Settings":
+        if self.APP_ENV == "production":
+            if self.SECRET_KEY.startswith("dev-") or len(self.SECRET_KEY) < 32:
+                raise ValueError(
+                    "SECRET_KEY must be a real secret (≥32 chars, not the dev default) "
+                    "when APP_ENV=production"
+                )
+        return self
+    
 
 @lru_cache
 def get_settings() -> Settings:
