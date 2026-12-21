@@ -29,5 +29,6 @@ async def init_db() -> None:
 async def close_db() -> None:
     print("Closing database connection...")
     if _client:
+        
         print("Closing MongoDB client...")
         _client.close()
