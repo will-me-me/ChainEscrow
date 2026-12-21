@@ -8,7 +8,7 @@ from backend.core.config import settings
 from backend.db.database import close_db, init_db
 from slowapi.errors import RateLimitExceeded
 from slowapi import _rate_limit_exceeded_handler
-from backend.core.ratelimit import limiter
+from backend.core.limiter import limiter
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
