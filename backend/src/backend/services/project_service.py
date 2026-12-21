@@ -58,36 +58,38 @@ class ProjectService:
     
     @staticmethod
     async def list_mine(user: User) -> list[Project]:
-        return await Project.find(Project.client.ref.id == user.id).sort(-Project.created_at).to_list()
+        return (
+            await Project.find({"client.$id": user.id})
+            .sort([("created_at", -1)])
+            .to_list()
+        )
+
 
     @staticmethod
     async def list_my_proposals(user: User) -> list[Proposal]:
-        return await Proposal.find(Proposal.freelancer.ref.id == user.id).sort(-Proposal.created_at).to_list()
+        return (
+        await Proposal.find({"freelancer.$id": user.id})
+        .sort([("created_at", -1)])
+        .to_list()
+    )
 
 
 class ProposalService:
     @staticmethod
-    async def submit(
-        freelancer: User, project_id: str, payload: ProposalCreate
-    ) -> Proposal:
+    async def submit(freelancer: User, project_id: str, payload: ProposalCreate) -> Proposal:
         if freelancer.role not in (UserRole.FREELANCER, UserRole.ADMIN):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only freelancers can submit proposals",
-            )
+            raise HTTPException(403, "Only freelancers can submit proposals")
         project = await ProjectService.get_or_404(project_id)
         if project.status != ProjectStatus.OPEN:
-            raise HTTPException(status_code=400, detail="Project is not open")
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Project is not open for proposals")
 
-        existing = await Proposal.find_one(
-            Proposal.project.ref.id == project.id,
-            Proposal.freelancer.ref.id == freelancer.id,
-            Proposal.status == ProposalStatus.PENDING,
-        )
+        existing = await Proposal.find_one({
+            "project.$id": project.id,
+            "freelancer.$id": freelancer.id,
+            "status": ProposalStatus.PENDING.value,
+        })
         if existing:
-            raise HTTPException(
-                status_code=409, detail="You already have a pending proposal"
-            )
+            raise HTTPException(status.HTTP_409_CONFLICT, "You have already submitted a proposal for this project")
 
         proposal = Proposal(
             project=project,
@@ -102,7 +104,7 @@ class ProposalService:
     @staticmethod
     async def list_for_project(project_id: str) -> list[Proposal]:
         return (
-            await Proposal.find(Proposal.project.ref.id == PydanticObjectId(project_id))
+            await Proposal.find({"project.$id": PydanticObjectId(project_id)}, fetch_links=True)
             .sort(-Proposal.created_at)
             .to_list()
         )
