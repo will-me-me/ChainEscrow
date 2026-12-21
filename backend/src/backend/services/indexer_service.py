@@ -187,10 +187,10 @@ class IndexerService:
                 Escrow.chain_id == settings.CHAIN_ID,
             )
             if escrow:
-                ms = await Milestone.find_one(
-                    Milestone.escrow.ref.id == escrow.id,
-                    Milestone.onchain_index == args["milestoneIndex"],
-                )
+                ms = await Milestone.find_one({
+                    "escrow.$id": escrow.id,
+                    "onchain_index": args["milestoneIndex"],
+                })
                 if ms and ms.status != MilestoneStatus.RELEASED:
                     ms.status = MilestoneStatus.RELEASED
                     await ms.save()
